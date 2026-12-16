@@ -1,5 +1,5 @@
 
-import { Pool, QueryResultRow } from 'pg';
+import { Pool, PoolClient, QueryResultRow } from 'pg';
 
 import { DestinoNotificacion } from '../../../domain/entities/DestinoNotificacion.js';
 import { DestinoNotificacionRepository } from '../../../application/ports/salida/DestinoNotificacionRepository.js';
@@ -23,12 +23,15 @@ interface DestinoNotificacionRow extends QueryResultRow {
 /**
  * Implementa el repositorio de destinos de notificación
  * utilizando PostgreSQL como mecanismo de persistencia.
+ *
+ * Puede trabajar con un Pool para operaciones independientes
+ * o con un PoolClient para operaciones transaccionales.
  */
 export class PostgresDestinoNotificacionRepository
     implements DestinoNotificacionRepository {
 
     constructor(
-        private readonly pool: Pool
+        private readonly conexion: Pool | PoolClient
     ) {}
 
     /**
@@ -66,7 +69,7 @@ export class PostgresDestinoNotificacionRepository
         idCliente: string
     ): Promise<DestinoNotificacion[]> {
 
-        const resultado = await this.pool.query<DestinoNotificacionRow>(
+        const resultado = await this.conexion.query<DestinoNotificacionRow>(
             `SELECT
                 id_destino,
                 id_cliente,
@@ -100,7 +103,7 @@ export class PostgresDestinoNotificacionRepository
         destino: DestinoNotificacion
     ): Promise<DestinoNotificacion> {
 
-        const resultado = await this.pool.query<DestinoNotificacionRow>(
+        const resultado = await this.conexion.query<DestinoNotificacionRow>(
             `INSERT INTO destinos_notificacion (
                 id_cliente,
                 nombre,
@@ -141,7 +144,7 @@ export class PostgresDestinoNotificacionRepository
         idDestino: string
     ): Promise<DestinoNotificacion | null> {
 
-        const resultado = await this.pool.query<DestinoNotificacionRow>(
+        const resultado = await this.conexion.query<DestinoNotificacionRow>(
             `SELECT
                 id_destino,
                 id_cliente,

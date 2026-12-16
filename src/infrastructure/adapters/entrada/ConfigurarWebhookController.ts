@@ -22,6 +22,7 @@ export class ConfigurarWebhookController {
 
             if (!idCliente) {
                 res.status(400).json({
+                    httpStatus: 400,
                     mensaje: 'El encabezado X-Tenant-Id es obligatorio.'
                 });
                 return;
@@ -34,12 +35,14 @@ export class ConfigurarWebhookController {
             );
 
             res.status(201).json({
+                httpStatus: 201,
                 mensaje: 'Webhook configurado correctamente.',
                 datos: destino
             });
 
         } catch (error) {
             res.status(400).json({
+                httpStatus: 400,
                 mensaje: error instanceof Error
                     ? error.message
                     : 'Error al configurar el webhook.'

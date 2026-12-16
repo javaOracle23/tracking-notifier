@@ -23,10 +23,31 @@ export interface EventoEnvioRepository {
      * Guarda un nuevo evento de estado asociado a un envío.
      *
      * @param evento Entidad EventoEnvio que se desea persistir.
-     * @returns Una promesa que se resuelve cuando termina el registro.
+     * @returns El evento registrado con su identificador interno,
+     * o null si ya existía.
      */
     guardar(
         evento: EventoEnvio
-    ): Promise<void>;
+    ): Promise<EventoEnvio | null>;
 
+    /**
+     * Busca un evento mediante su identificador interno.
+     *
+     * @param idEvento Identificador UUID del evento.
+     * @returns El evento encontrado o null si no existe.
+     */
+    buscarPorId(
+        idEvento: string
+    ): Promise<EventoEnvio | null>;
+
+
+     /**
+     * Consulta todos los eventos asociados a un envío.
+     *
+     * @param idEnvio Identificador interno del envío.
+     * @returns Eventos ordenados cronológicamente.
+     */
+    buscarPorEnvio(
+        idEnvio: string
+    ): Promise<EventoEnvio[]>;
 }

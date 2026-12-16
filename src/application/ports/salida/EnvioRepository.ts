@@ -2,20 +2,12 @@
 import { Envio } from '../../../domain/entities/Envio.js';
 
 /**
- * Define las operaciones de persistencia necesarias
- * para consultar y actualizar los envíos.
- *
- * Su implementación concreta estará en la capa de infraestructura.
+ * Define las operaciones de persistencia de los envíos.
  */
 export interface EnvioRepository {
 
     /**
-     * Busca un envío mediante su número de guía,
-     * garantizando que pertenezca al cliente indicado.
-     *
-     * @param numeroGuia Número de guía del envío.
-     * @param idCliente Identificador del cliente (tenant).
-     * @returns El envío encontrado o null si no existe.
+     * Busca un envío por número de guía y cliente.
      */
     buscarPorNumeroGuiaYCliente(
         numeroGuia: string,
@@ -23,10 +15,18 @@ export interface EnvioRepository {
     ): Promise<Envio | null>;
 
     /**
-     * Consulta todos los envíos pertenecientes a un cliente.
+     * Busca y bloquea un envío durante una transacción.
      *
-     * @param idCliente Identificador del cliente (tenant).
-     * @returns Lista de envíos asociados al cliente.
+     * Evita que dos operaciones concurrentes modifiquen
+     * simultáneamente el estado del mismo envío.
+     */
+    buscarPorNumeroGuiaYClienteParaActualizar(
+        numeroGuia: string,
+        idCliente: string
+    ): Promise<Envio | null>;
+
+    /**
+     * Busca los envíos pertenecientes a un cliente.
      */
     buscarPorCliente(
         idCliente: string
@@ -34,14 +34,9 @@ export interface EnvioRepository {
 
     /**
      * Actualiza el estado actual de un envío.
-     *
-     * @param idEnvio Identificador único del envío.
-     * @param nuevoEstado Nuevo estado del envío.
-     * @returns Una promesa que se resuelve al finalizar la actualización.
      */
     actualizarEstado(
         idEnvio: string,
         nuevoEstado: Envio['estadoActual']
     ): Promise<void>;
-
 }
