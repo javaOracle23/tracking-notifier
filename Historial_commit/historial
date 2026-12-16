@@ -1,0 +1,31 @@
+PS C:\Users\Carlos\Desktop\documentacion\REPASO_PROYECTOS\PRUEBA_DOMINA\tracking-notifier> git log
+commit 8cb164588f737159ef3667057e6af432aae1644c (HEAD -> main, origin/main)
+Author: carlos <javaoracle23@hotmail.com>
+Date:   Wed Dec 16 00:55:43 2026 -0500
+
+    Configura despliegue multi-contenedor con Docker Compose
+
+commit 590b943ee91b28dd39536e82b716d1117b52330f
+Author: carlos <javaoracle23@hotmail.com>
+Date:   Wed Dec 16 00:32:28 2026 -0500
+
+    Implementa servicio independiente de webhooks y procesamiento asíncrono de notificaciones
+
+commit 4a5f2db0d85cd27c4d62ec1bfc8547639928d9ac
+Author: carlos <javaoracle23@hotmail.com>
+Date:   Tue Dec 15 22:26:10 2026 -0500
+
+    feat: implementar registro de eventos, historial y notificaciones
+
+commit 7617195b968ae18d263fdeef1fc0e9e95dabd855
+Author: carlos <javaoracle23@hotmail.com>
+Date:   Tue Dec 15 18:31:42 2026 -0500
+
+    feat: implementar infraestructura y configuración de webhooks para clientes
+
+commit a355cb2cab0339c55368951fbbcf2c38978c8427
+Author: carlos <javaoracle23@hotmail.com>
+Date:   Tue Dec 15 13:17:34 2026 -0500
+
+    dominio: crear entidades y tipos de estado correspondientes al modelo relacional de base de datos propuesto
+:
