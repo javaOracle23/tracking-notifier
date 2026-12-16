@@ -5,26 +5,25 @@ import { NotificacionRepository } from '../ports/salida/NotificacionRepository.j
 import { EventoEnvioRepository } from '../ports/salida/EventoEnvioRepository.js';
 import { DestinoNotificacionRepository } from '../ports/salida/DestinoNotificacionRepository.js';
 import { WebhookClient } from '../ports/salida/WebhookClient.js';
-import { EscenarioSimulacionStore } from '../ports/salida/EscenarioSimulacionStore.js';
 
 /**
  * Coordina el procesamiento y envío de notificaciones webhook.
  *
- * Reclama notificaciones pendientes, intenta enviarlas y
- * programa nuevos intentos cuando ocurre un error.
+ * Reclama notificaciones pendientes, envía el evento al webhook
+ * del cliente, captura su respuesta y programa nuevos intentos
+ * cuando ocurre un error.
  */
 export class ProcesarNotificacionesWorker {
 
     private readonly MAX_INTENTOS = 5;
-    private readonly TIMEOUT_MS = 5000;
+
     private readonly ESPERAS = [1000, 2000, 4000, 8000];
 
     constructor(
         private readonly notificacionRepository: NotificacionRepository,
         private readonly eventoRepository: EventoEnvioRepository,
         private readonly destinoRepository: DestinoNotificacionRepository,
-        private readonly webhookClient: WebhookClient,
-        private readonly escenarioStore: EscenarioSimulacionStore
+        private readonly webhookClient: WebhookClient
     ) {}
 
     /**
@@ -49,6 +48,7 @@ export class ProcesarNotificacionesWorker {
 
         try {
 
+            // Buscar el evento asociado a la notificación.
             const evento = await this.eventoRepository.buscarPorId(
                 notificacion.idEvento
             );
@@ -57,6 +57,7 @@ export class ProcesarNotificacionesWorker {
                 throw new Error('No se encontró el evento asociado.');
             }
 
+            // Buscar el destino webhook del cliente.
             const destino = await this.destinoRepository.buscarPorId(
                 notificacion.idDestino
             );
@@ -67,28 +68,33 @@ export class ProcesarNotificacionesWorker {
                 );
             }
 
-            // Consultar el escenario seleccionado desde Postman.
-            const simulacion =
-                this.escenarioStore.obtener(evento.eventId) ?? 'EXITO';
-
-            // Construir el contenido que recibirá el webhook.
-            const payload: Record<string, unknown> = {
+            // Construir el payload que recibirá el cliente.
+            const payload = {
                 eventId: evento.eventId,
                 estado: evento.estado,
                 fechaEvento: evento.fechaEvento,
-                observacion: evento.observacion,
-
-                // Campos exclusivos de las pruebas.
-                simulacion,
-                intento
+                observacion: evento.observacion
             };
 
             console.log(
-                `Procesando notificación. Escenario: ${simulacion}. Intento: ${intento}`
+                `Enviando notificación ${notificacion.idNotificacion}. Intento: ${intento}`
             );
 
-            await this.enviarConTimeout(destino.url, payload);
+            console.log('URL del webhook:', destino.url);
+            console.log('Payload enviado:', payload);
 
+            // Enviar el evento y capturar la respuesta HTTP del webhook.
+            const respuesta = await this.webhookClient.enviar(
+                destino.url,
+                payload
+            );
+
+            // Mostrar la respuesta recibida del servicio externo.
+            console.log('Respuesta recibida del webhook:');
+            console.log('Código HTTP:', respuesta.status);
+            console.log('Contenido:', respuesta.body);
+
+            // Registrar el envío exitoso.
             await this.notificacionRepository.actualizarEstado(
                 notificacion.idNotificacion,
                 'ENVIADA',
@@ -104,39 +110,14 @@ export class ProcesarNotificacionesWorker {
 
         } catch (error) {
 
+            console.error('Error al enviar la notificación:', error);
+
+            // Registrar el error y programar el siguiente intento.
             await this.registrarFallo(
                 notificacion,
                 intento,
                 error
             );
-        }
-    }
-
-    /**
-     * Ejecuta el envío con un límite máximo de cinco segundos.
-     */
-    private async enviarConTimeout(
-        url: string,
-        payload: object
-    ): Promise<void> {
-
-        let temporizador: ReturnType<typeof setTimeout>;
-
-        const timeout = new Promise<never>((_, reject) => {
-            temporizador = setTimeout(() => {
-                reject(
-                    new Error('Timeout: el webhook superó los 5 segundos.')
-                );
-            }, this.TIMEOUT_MS);
-        });
-
-        try {
-            await Promise.race([
-                this.webhookClient.enviar(url, payload),
-                timeout
-            ]);
-        } finally {
-            clearTimeout(temporizador!);
         }
     }
 
@@ -155,6 +136,7 @@ export class ProcesarNotificacionesWorker {
             ? error.message
             : 'Error desconocido al enviar el webhook.';
 
+        // Si se alcanzó el máximo de intentos, marcar como FALLIDA.
         if (intento >= this.MAX_INTENTOS) {
 
             await this.notificacionRepository.actualizarEstado(
@@ -173,12 +155,14 @@ export class ProcesarNotificacionesWorker {
             return;
         }
 
+        // Calcular el tiempo de espera antes del siguiente intento.
         const espera = this.ESPERAS[intento - 1];
 
         const proximoIntento = new Date(
             Date.now() + espera
         );
 
+        // Mantener la notificación pendiente para reintentar.
         await this.notificacionRepository.actualizarEstado(
             notificacion.idNotificacion,
             'PENDIENTE',

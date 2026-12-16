@@ -30,7 +30,7 @@ import { PostgresUnitOfWork } from './infrastructure/database/PostgresUnitOfWork
 
 import { InMemoryEscenarioSimulacionStore } from './infrastructure/adapters/salida/InMemoryEscenarioSimulacionStore.js';
 
-import { SimulatedWebhookClient } from './infrastructure/adapters/salida/SimulatedWebhookClient.js';
+import { HttpWebhookClient } from './infrastructure/adapters/salida/HttpWebhookClient.js';
 
 import { ProcesarNotificacionesWorker } from './application/services/ProcesarNotificacionesWorker.js';
 
@@ -65,6 +65,8 @@ const configurarWebhookController =
 const unitOfWork = new PostgresUnitOfWork();
 
 // Almacén temporal de escenarios de simulación.
+// Se conserva para el caso de uso de registro mientras
+// mantengamos las pruebas de escenarios desde Postman.
 const escenarioStore = new InMemoryEscenarioSimulacionStore();
 
 // Caso de uso para registrar eventos de envío.
@@ -91,16 +93,15 @@ const notificacionRepository =
 const eventoRepository =
     new PostgresEventoEnvioRepository(pool);
 
-// Cliente que simula el envío de webhooks.
-const webhookClient = new SimulatedWebhookClient();
+// Cliente HTTP que realiza el POST real al webhook del cliente.
+const webhookClient = new HttpWebhookClient();
 
 // Worker encargado de procesar las notificaciones.
 const worker = new ProcesarNotificacionesWorker(
     notificacionRepository,
     eventoRepository,
     destinoRepository,
-    webhookClient,
-    escenarioStore
+    webhookClient
 );
 
 // Evita que dos ciclos del worker se ejecuten simultáneamente.
@@ -117,7 +118,6 @@ function iniciarWorker(): void {
 
     setInterval(async () => {
 
-        // Evitar ejecuciones simultáneas.
         if (procesandoNotificaciones) {
             return;
         }
@@ -147,14 +147,12 @@ function iniciarWorker(): void {
 // CONFIGURACIÓN DEL CASO DE USO: CONSULTAR HISTORIAL
 // =====================================================
 
-// Caso de uso para consultar el estado y los eventos de un envío.
 const consultarHistorialUseCase =
     new ConsultarHistorialUseCase(
         envioRepository,
         eventoRepository
     );
 
-// Controlador para consultar el historial.
 const consultarHistorialController =
     new ConsultarHistorialController(consultarHistorialUseCase);
 
@@ -206,7 +204,6 @@ async function iniciarServidor(): Promise<void> {
                 `Tracking Notifier ejecutándose en puerto ${PORT}`
             );
 
-            // Activar el procesamiento automático.
             iniciarWorker();
         });
 

@@ -1,0 +1,49 @@
+
+services:
+
+  postgres:
+    image: postgres:17
+    container_name: tracking-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME}
+      POSTGRES_USER: ${DB_USER}
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER} -d ${DB_NAME}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  tracking-notifier:
+    image: tracking-notifier:1.0
+    container_name: tracking-notifier
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  webhook-test:
+    build:
+      context: ./webhook-test
+      dockerfile: Dockerfile
+    container_name: webhook-test
+    restart: unless-stopped
+    ports:
+      - "4000:4000"
+
+volumes:
+  postgres_data:
