@@ -18,8 +18,13 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - tracking-network
 
   tracking-notifier:
+    build:
+      context: .
+      dockerfile: Dockerfile
     image: tracking-notifier:1.0
     container_name: tracking-notifier
     restart: unless-stopped
@@ -35,15 +40,26 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      webhook-test:
+        condition: service_started
+    networks:
+      - tracking-network
 
   webhook-test:
     build:
       context: ./webhook-test
       dockerfile: Dockerfile
+    image: webhook-test:1.0
     container_name: webhook-test
     restart: unless-stopped
     ports:
       - "4000:4000"
+    networks:
+      - tracking-network
 
 volumes:
   postgres_data:
+
+networks:
+  tracking-network:
+    driver: bridge
